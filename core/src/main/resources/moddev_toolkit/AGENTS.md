@@ -59,12 +59,14 @@ Several reports under one tag usually show the same bug in different places. Rea
 
 | Status | Meaning | Who sets it |
 | --- | --- | --- |
-| `open` | the problem exists | the mod, or the tester who reopens it |
-| `fixed` | the code is changed, waiting for a check in the game | agent |
+| `open` | nobody has handled it yet | the mod, or the tester who reopens it |
+| `fixed` | handled, waiting for the tester: the code is changed, or the question is answered | agent |
 | `verified` | the tester checked it in the game | tester |
 | `closed` | will not be changed; the reason is in the notes | tester, or an agent who was told so |
 
-After a fix, change `status: open` to `status: fixed` and add to `## Agent notes`: the cause, the files or commit you changed, and what the tester should look at. Never set `verified` yourself.
+After a fix, change `status: open` to `status: fixed` and add to `## Agent notes`: the cause, the files or commit you changed, and what the tester should look at.
+
+When the note is a question, or the report turns out to show no bug, write the answer to `## Agent notes` and set `status: fixed` too, even though no code changed. Otherwise the next agent would handle it again. Keep `open` only when you could not finish, and write what is missing. Never set `verified` yourself.
 
 ## Rules
 
