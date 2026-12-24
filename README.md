@@ -15,11 +15,15 @@ The mod is client-only. It has no mixins, blocks, items or network packets. It n
 | `core/` | the report format in plain Java 8, without Minecraft |
 | `versions/<version>/common/` | code for one game version |
 | `versions/<version>/<loader>/` | the loader's entry point |
-| `skills/moddev-toolkit/` | the skill for agents |
+| `skills/mdtl/` | the skill for agents |
 
 Each folder in `versions/` is a separate Gradle build, so a new game version cannot break the older ones. To add a loader, implement `Platform` and call `init`, `tick` and `keyInScreen` from `ModDevToolkit`.
 
 Supported now: Minecraft 1.21.1 on NeoForge and Fabric.
+
+## The skill
+
+Copy `skills/mdtl` into `~/.claude/skills/` or into `.claude/skills/` of your mod project. Then `/mdtl check` handles every open report according to its note and tag, and `/mdtl check cascade_river_fix` handles one tag. The agent marks its work `fixed`; you confirm it in the game.
 
 ## Building
 
