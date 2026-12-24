@@ -1,0 +1,13 @@
+// Plain Java without Minecraft, so every game version can compile it. Keep it at the Java 8 level.
+plugins { id 'java-library' }
+repositories { mavenCentral() }
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.named('compileJava') {
+    options.release = 8
+    options.compilerArgs << '-Xlint:-options'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+test { useJUnitPlatform() }
