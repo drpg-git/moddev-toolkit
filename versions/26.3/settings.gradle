@@ -1,0 +1,13 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+// NeoForge's asset tool still runs on Java 21, which Gradle downloads when it is missing.
+plugins { id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0' }
+
+rootProject.name = 'moddev-toolkit-26.3'
+// One loader can be built alone, for example: gradlew build -Ploaders=neoforge
+(providers.gradleProperty('loaders').getOrElse('fabric,neoforge')).split(',').each { include it }

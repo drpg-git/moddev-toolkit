@@ -1,0 +1,23 @@
+apply plugin: 'net.fabricmc.fabric-loom'
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+loom {
+    accessWidenerPath = file("src/main/resources/moddev_toolkit.accesswidener")
+    mods {
+        moddev_toolkit { sourceSet sourceSets.main }
+        moddev_toolkit_smoke { sourceSet sourceSets.smoke }
+    }
+    runs {
+        client { ideConfigGenerated true }
+        smoke {
+            client()
+            source sourceSets.smoke
+            runDir 'build/smoke'
+        }
+    }
+}

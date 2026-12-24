@@ -1,23 +1,20 @@
 package dev.moddevtoolkit.game;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 
+/** In the order of textures/gui/icons.png. */
 public enum Kind {
-    FULL(Items.SPYGLASS, true, true),
-    SCREENSHOT(Items.PAINTING, true, false),
-    AREA(Items.GRASS_BLOCK, false, true),
-    MOB(Items.CREEPER_HEAD, true, true),
-    STATE(Items.WRITABLE_BOOK, false, false),
-    INTERFACE(Items.CRAFTING_TABLE, true, false);
+    FULL(true, true),
+    SCREENSHOT(true, false),
+    AREA(false, true),
+    MOB(true, true),
+    STATE(false, false),
+    INTERFACE(true, false);
 
-    public final Item icon;
     public final boolean images;
     public final boolean area;
 
-    Kind(Item icon, boolean images, boolean area) {
-        this.icon = icon;
+    Kind(boolean images, boolean area) {
         this.images = images;
         this.area = area;
     }

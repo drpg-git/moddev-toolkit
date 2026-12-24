@@ -42,7 +42,7 @@ final class WorldState {
         describeLevel(info, level, server, center);
 
         StringBuilder where = new StringBuilder();
-        where.append("- Biome at the center: `").append(level.getBiome(center).getRegisteredName()).append("`\n");
+        where.append("- Biome at " + center.toShortString() + " (center of the saved area): `").append(level.getBiome(center).getRegisteredName()).append("`\n");
         if (info.get("structures_at_center") instanceof List<?> structures && !structures.isEmpty()) {
             where.append("- Structures: ").append(structures).append('\n');
         }

@@ -99,7 +99,23 @@ public final class ModDevToolkit {
         Component link = Component.literal(store.root.relativize(folder).toString().replace('\\', '/'))
             .withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, folder.toString())));
-        tell(mc, Component.translatable("moddev_toolkit.saved", link));
+        Component copy = Component.translatable("moddev_toolkit.prompt.chat")
+            .withStyle(s -> s.withColor(ChatFormatting.YELLOW)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, prompt(oneReport(folder)))));
+        tell(mc, Component.translatable("moddev_toolkit.saved", link).append(" ").append(copy));
+    }
+
+    /** What the tester pastes into an agent. English on purpose: every agent follows it, whatever the game language is. */
+    static String prompt(String scope) {
+        return "Use the mdtl skill from https://github.com/drpg-git/moddev-toolkit to process my in-game test reports. "
+            + "If the skill is not installed, install it globally (for my user, so it works in all projects) from that repository first.\n\n"
+            + "Reports folder: " + store.root.toAbsolutePath().normalize() + "\n"
+            + "Scope: " + scope + "\n\n"
+            + "Read AGENTS.md in that folder first. Then handle each report according to its description and tag, set its status and write what I should check in the game.";
+    }
+
+    static String oneReport(Path folder) {
+        return "only the report " + store.root.relativize(folder).toString().replace('\\', '/');
     }
 
     static void failed(Minecraft mc, Throwable error) {

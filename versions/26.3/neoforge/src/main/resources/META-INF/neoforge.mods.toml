@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "moddev_toolkit"
+version = "${version}"
+displayName = "ModDev Toolkit"
+description = "Saves in-game test reports that coding agents can read."
+
+[[dependencies.moddev_toolkit]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft}]"
+side = "CLIENT"

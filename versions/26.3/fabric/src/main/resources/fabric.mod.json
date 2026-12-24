@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "moddev_toolkit",
+  "version": "${version}",
+  "name": "ModDev Toolkit",
+  "description": "Saves in-game test reports that coding agents can read.",
+  "license": "MIT",
+  "environment": "client",
+  "accessWidener": "moddev_toolkit.accesswidener",
+  "entrypoints": { "client": ["dev.moddevtoolkit.fabric.ModDevToolkitFabric"] },
+  "depends": { "fabricloader": ">=0.16.0", "fabric-api": "*", "minecraft": "${minecraft}", "java": ">=25" }
+}

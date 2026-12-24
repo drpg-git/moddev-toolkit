@@ -66,7 +66,8 @@ public final class Smoke {
             wait = 60;
         });
         step("press key", world(), () -> press());
-        step("menu", () -> mc.screen instanceof RadialScreen, () -> shot("menu"));
+        step("point at mob", () -> mc.screen instanceof RadialScreen, () -> hover(30, 49));
+        step("menu", () -> true, () -> shot("menu"));
         step("pick full", () -> true, () -> ((RadialScreen) mc.screen).pick(0));
         step("fill form", () -> mc.screen instanceof ReportFormScreen, () -> ((ReportFormScreen) mc.screen).fill("Каскад: проверка", "Вода висит в воздухе\nи не падает"));
         step("form", () -> true, () -> shot("form"));
@@ -103,6 +104,21 @@ public final class Smoke {
             }
             mc.setScreen(new ReportListScreen());
         });
+        step("copy prompts", () -> true, () -> {
+            String before = mc.keyboardHandler.getClipboard();
+            try {
+                String all = copy("moddev_toolkit.list.prompt_all");
+                check(all.contains(ModDevToolkit.store().root.toAbsolutePath().normalize().toString()) && all.contains("github.com/drpg-git/moddev-toolkit"), "wrong prompt for all reports: " + all);
+                selectFirst();
+                String one = copy("moddev_toolkit.list.prompt_one");
+                check(reports().stream().anyMatch(r -> one.contains("Scope: " + ModDevToolkit.oneReport(r.folder) + "\n")), "wrong prompt for one report: " + one);
+                String tag = copy("moddev_toolkit.list.prompt_tag");
+                check(tag.contains("status: open and the tag kaskad_proverka\n"), "wrong prompt for one tag: " + tag);
+                ModDevToolkit.LOG.info("SMOKE prompts:\n{}\n{}\n{}", all, one, tag);
+            } finally {
+                mc.keyboardHandler.setClipboard(before);
+            }
+        });
         step("list", () -> true, () -> shot("list"));
         step("done", () -> true, () -> {
             check(!mc.options.hideGui, "HUD was left hidden");
@@ -135,6 +151,50 @@ public final class Smoke {
     private static void press() {
         long window = mc.getWindow().getWindow();
         mc.keyboardHandler.keyPress(window, GLFW.GLFW_KEY_F9, 0, GLFW.GLFW_PRESS, 0);
+    }
+
+    /** Another program may hold the Windows clipboard for a moment. */
+    private static String copy(String key) {
+        String text = "";
+        for (int i = 0; i < 20 && !text.startsWith("Use the mdtl skill"); i++) {
+            if (i > 0) java.util.concurrent.locks.LockSupport.parkNanos(100_000_000L);
+            click(key);
+            text = mc.keyboardHandler.getClipboard().replace("\r", "");
+        }
+        return text;
+    }
+
+    /** Points the game's cursor at a place relative to the window's middle, without moving the real mouse. */
+    private static void hover(double x, double y) {
+        double scale = mc.getWindow().getGuiScale();
+        try {
+            for (var axis : java.util.Map.of("xpos", mc.getWindow().getGuiScaledWidth() / 2.0 + x, "ypos", mc.getWindow().getGuiScaledHeight() / 2.0 + y).entrySet()) {
+                var field = net.minecraft.client.MouseHandler.class.getDeclaredField(axis.getKey());
+                field.setAccessible(true);
+                field.setDouble(mc.mouseHandler, axis.getValue() * scale);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void click(String key) {
+        String label = net.minecraft.network.chat.Component.translatable(key).getString();
+        for (var child : mc.screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.Button button && button.getMessage().getString().equals(label)) {
+                check(button.active, "inactive button " + key);
+                button.onPress();
+                return;
+            }
+        }
+        check(false, "no button " + key);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void selectFirst() {
+        for (var child : mc.screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.ObjectSelectionList list) list.setSelected((net.minecraft.client.gui.components.ObjectSelectionList.Entry) list.children().get(0));
+        }
     }
 
     private static void openChest() {

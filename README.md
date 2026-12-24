@@ -19,7 +19,7 @@ The mod is client-only. It has no mixins, blocks, items or network packets. It n
 
 Each folder in `versions/` is a separate Gradle build, so a new game version cannot break the older ones. To add a loader, implement `Platform` and call `init`, `tick` and `keyInScreen` from `ModDevToolkit`.
 
-Supported now: Minecraft 1.21.1 on NeoForge and Fabric.
+Supported now: Minecraft 1.21.1 and 26.3 on NeoForge and Fabric.
 
 ## The skill
 
@@ -41,6 +41,8 @@ $skill-installer install https://github.com/drpg-git/moddev-toolkit/tree/main/pl
 ```
 
 Restart Codex, then run `$mdtl check`.
+
+The report list in the game (F9, Reports) can copy a ready prompt for one report, a whole tag or all open reports. Paste it into any agent.
 
 The agent marks its work `fixed`; you confirm it in the game.
 

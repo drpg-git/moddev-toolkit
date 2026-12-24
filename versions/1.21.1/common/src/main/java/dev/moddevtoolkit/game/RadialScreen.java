@@ -1,51 +1,94 @@
 package dev.moddevtoolkit.game;
 
-import java.util.ArrayList;
-import java.util.List;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /** Hold the key, move to a sector and release; or tap the key and click. */
 final class RadialScreen extends OwnScreen {
-    private static final int INNER = 38;
-    private static final int OUTER = 96;
+    private static final int INNER = 36;
+    private static final int OUTER = 100;
+    private static final int RIM = 3;
     private static final Kind[] IN_WORLD = {Kind.FULL, Kind.SCREENSHOT, Kind.AREA, Kind.MOB, Kind.INTERFACE, Kind.STATE};
     private static final Kind[] OVER_SCREEN = {Kind.INTERFACE, Kind.FULL, Kind.SCREENSHOT, Kind.AREA, Kind.MOB, Kind.STATE};
     private static final int SECTORS = IN_WORLD.length + 1;
+    private static final int HUB = SECTORS;
+
+    /** Sector and edge coverage of every screen pixel of the wheel; kept between openings, because only the size changes them. */
+    private static int shapeScale;
+    private static byte[] sectors;
+    private static byte[] coverage;
 
     private final Capture capture;
     private final Kind[] kinds;
-    /** Horizontal spans {x1, x2, y} of every sector relative to the center, computed once. */
-    private final List<List<int[]>> spans = new ArrayList<>();
+    private Ui.Picture wheel;
+    private int drawn = -2;
     private boolean handedOver;
 
     RadialScreen(Capture capture) {
         super(Component.translatable("moddev_toolkit.menu"));
         this.capture = capture;
         this.kinds = capture.screen == null ? IN_WORLD : OVER_SCREEN;
-        for (int i = 0; i < SECTORS; i++) spans.add(new ArrayList<>());
-        for (int y = -OUTER; y < OUTER; y++) {
-            int start = -OUTER;
-            int current = -1;
-            for (int x = -OUTER; x <= OUTER; x++) {
-                int sector = x == OUTER ? -1 : ringSector(x + 0.5, y + 0.5);
-                if (sector == current) continue;
-                if (current >= 0) spans.get(current).add(new int[] {start, x, y});
-                start = x;
-                current = sector;
-            }
-        }
     }
 
-    private static int ringSector(double x, double y) {
-        double distance = Math.hypot(x, y);
-        if (distance < INNER || distance >= OUTER) return -1;
-        // A gap of constant width between sectors reads better than a drawn line.
-        double angle = angle(x, y);
-        double toEdge = Math.abs(angle - Math.round(angle)) * (2 * Math.PI / SECTORS) * distance;
-        return toEdge < 1.2 ? -1 : (int) angle;
+    @Override
+    protected void init() {
+        closeWheel();
+        // One texture pixel per screen pixel keeps the edge smooth at every GUI scale.
+        int scale = Math.max(1, Math.min(6, (int) minecraft.getWindow().getGuiScale()));
+        if (scale != shapeScale) shape(scale);
+        wheel = new Ui.Picture(new NativeImage(OUTER * 2 * scale, OUTER * 2 * scale, true));
+    }
+
+    private static void shape(int scale) {
+        int size = OUTER * 2 * scale;
+        sectors = new byte[size * size];
+        coverage = new byte[size * size];
+        for (int py = 0; py < size; py++) {
+            for (int px = 0; px < size; px++) {
+                double x = px + 0.5 - size / 2.0;
+                double y = py + 0.5 - size / 2.0;
+                double distance = Math.hypot(x, y);
+                int sector;
+                double inside;
+                if (distance < (INNER - 1.5) * scale) {
+                    sector = HUB;
+                    inside = (INNER - 3) * scale - distance;
+                } else {
+                    double angle = angle(x, y);
+                    sector = (int) angle % SECTORS;
+                    // A gap of constant width between sectors reads better than a drawn line.
+                    double toEdge = Math.abs(angle - Math.round(angle)) * (2 * Math.PI / SECTORS) * distance - scale;
+                    inside = Math.min(toEdge, Math.min(distance - INNER * scale, OUTER * scale - distance));
+                }
+                sectors[py * size + px] = (byte) sector;
+                coverage[py * size + px] = (byte) (int) (Math.max(0, Math.min(1, inside + 0.5)) * 127);
+            }
+        }
+        shapeScale = scale;
+    }
+
+    private void paint(int hovered) {
+        if (hovered == drawn) return;
+        drawn = hovered;
+        int size = wheel.image.getWidth();
+        double middle = size / 2.0;
+        double rim = (OUTER - RIM) * shapeScale;
+        for (int y = 0, i = 0; y < size; y++) {
+            for (int x = 0; x < size; x++, i++) {
+                int cover = coverage[i];
+                int color = 0;
+                if (cover > 0) {
+                    int sector = sectors[i];
+                    if (sector == HUB) color = 0xF011151C;
+                    else if (sector != hovered) color = 0xF21E242E;
+                    else color = (x - middle) * (x - middle) + (y - middle) * (y - middle) > rim * rim ? Ui.ACCENT : 0xF52C5070;
+                    color = (color >>> 24) * cover / 127 << 24 | color & 0xFFFFFF;
+                }
+                Ui.Picture.setPixel(wheel.image, x, y, color);
+            }
+        }
+        wheel.upload();
     }
 
     /** Angle in sectors, clockwise, with sector 0 centered at the top. */
@@ -54,42 +97,68 @@ final class RadialScreen extends OwnScreen {
         return (turns - Math.floor(turns)) * SECTORS;
     }
 
+    private int centerY() {
+        return Math.max(OUTER + 2, (height - 28) / 2);
+    }
+
     private int sectorAt(double mouseX, double mouseY) {
         double x = mouseX - width / 2.0;
-        double y = mouseY - height / 2.0;
+        double y = mouseY - centerY();
         return Math.hypot(x, y) < INNER ? -1 : (int) angle(x, y) % SECTORS;
+    }
+
+    /** No blur here: the tester still sees the scene the report is about. */
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fill(0, 0, width, height, 0x50000000);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int cx = width / 2;
-        int cy = height / 2;
+        int cy = centerY();
         int hovered = sectorAt(mouseX, mouseY);
+        paint(hovered);
+        wheel.draw(graphics, cx - OUTER, cy - OUTER, OUTER * 2, OUTER * 2);
         for (int i = 0; i < SECTORS; i++) {
-            int color = i == hovered ? 0xE0E8E2D0 : 0xB0181C22;
-            for (int[] span : spans.get(i)) graphics.fill(cx + span[0], cy + span[2], cx + span[1], cy + span[2] + 1, color);
             double angle = 2 * Math.PI * i / SECTORS;
-            int x = cx + (int) Math.round(Math.sin(angle) * (INNER + OUTER) / 2);
-            int y = cy - (int) Math.round(Math.cos(angle) * (INNER + OUTER) / 2);
-            graphics.renderItem(new ItemStack(i < kinds.length ? kinds[i].icon : Items.CHEST), x - 8, y - 8);
+            int x = cx + (int) Math.round(Math.sin(angle) * (INNER + OUTER + 4) / 2);
+            int y = cy - (int) Math.round(Math.cos(angle) * (INNER + OUTER + 4) / 2);
+            Ui.icon(graphics, i < kinds.length ? kinds[i].ordinal() : Kind.values().length, x - Ui.ICON / 2, y - 18);
+            Component label = Component.translatable("moddev_toolkit.short." + (i < kinds.length ? kinds[i].id() : "reports"));
+            Ui.centered(graphics, label, x, y + 9, i == hovered ? 0xFFFFFFFF : 0xFFC9D1DD);
         }
-        if (hovered >= 0) {
-            Component title = hovered < kinds.length ? kinds[hovered].title() : Component.translatable("moddev_toolkit.reports");
-            Component about = hovered < kinds.length ? kinds[hovered].about() : Component.translatable("moddev_toolkit.reports.about");
-            var lines = font.split(title, INNER * 2 - 10);
-            int y = cy - lines.size() * font.lineHeight / 2;
-            for (var line : lines) {
-                graphics.drawCenteredString(font, line, cx, y, 0xFFFFFFFF);
-                y += font.lineHeight;
-            }
-            graphics.drawCenteredString(font, about, cx, cy + OUTER + 10, 0xFFFFFFFF);
-        } else {
-            graphics.drawCenteredString(font, Component.translatable("moddev_toolkit.menu.pick"), cx, cy - 4, 0xFFC8C8C8);
-        }
+        hub(graphics, cx, cy, hovered);
         String tag = ModDevToolkit.settings().lastTag;
-        graphics.drawCenteredString(font, Component.translatable("moddev_toolkit.menu.quick",
-            tag.isEmpty() ? Component.translatable("moddev_toolkit.no_tag") : Component.literal(tag)), cx, cy + OUTER + 24, 0xFFA8A8A8);
+        Component quick = Component.translatable("moddev_toolkit.menu.quick", tag.isEmpty() ? Component.translatable("moddev_toolkit.no_tag") : Component.literal(tag));
+        Component about = hovered < 0 ? Component.translatable("moddev_toolkit.menu.pick")
+            : hovered < kinds.length ? kinds[hovered].about() : Component.translatable("moddev_toolkit.reports.about");
+        int w = Math.min(width - 4, Math.max(font.width(quick), font.width(about)) + 16);
+        int top = cy + OUTER + 4;
+        Ui.box(graphics, cx - w / 2, top, w, 25, 0xE811151C);
+        Ui.centered(graphics, about, cx, top + 4, Ui.TEXT);
+        Ui.centered(graphics, quick, cx, top + 14, Ui.MUTED);
+    }
+
+    /** What exactly would be saved right now: the mob, the box size or the tag. */
+    private void hub(GuiGraphics graphics, int cx, int cy, int hovered) {
+        Component head;
+        String value;
+        Kind kind = hovered >= 0 && hovered < kinds.length ? kinds[hovered] : null;
+        if (kind == Kind.MOB) {
+            head = Component.translatable("moddev_toolkit.hub.aim");
+            value = capture.lookEntity == null ? "–" : capture.lookEntity.getName().getString();
+        } else if (kind != null && kind.area) {
+            int side = ModDevToolkit.settings().radius * 2 + 1;
+            head = Component.translatable("moddev_toolkit.form.size");
+            value = side + "×" + side;
+        } else {
+            head = Component.translatable("moddev_toolkit.form.tag");
+            value = ModDevToolkit.settings().lastTag.isEmpty() ? "–" : ModDevToolkit.settings().lastTag;
+        }
+        Ui.centered(graphics, head, cx, cy - 10, Ui.MUTED);
+        Ui.centered(graphics, Component.literal(Ui.fit(value, INNER * 2 - 12)), cx, cy + 2, Ui.TEXT);
     }
 
     @Override
@@ -135,8 +204,15 @@ final class RadialScreen extends OwnScreen {
         minecraft.setScreen(capture.screen);
     }
 
+    private void closeWheel() {
+        if (wheel != null) wheel.close();
+        wheel = null;
+        drawn = -2;
+    }
+
     @Override
     public void removed() {
+        closeWheel();
         if (!handedOver) capture.discard();
     }
 }

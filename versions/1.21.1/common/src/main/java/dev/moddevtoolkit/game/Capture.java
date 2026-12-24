@@ -105,6 +105,11 @@ public final class Capture {
         return hit == null ? null : hit.getEntity();
     }
 
+    /** The picture for the form, or null while it is not there yet. Stays owned by this capture. */
+    NativeImage preview() {
+        return finished ? null : withHud;
+    }
+
     /** Frees the pictures when the tester cancels. */
     void discard() {
         if (finished) return;

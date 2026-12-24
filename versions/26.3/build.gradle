@@ -1,0 +1,46 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+    id 'net.neoforged.moddev' version '2.0.151' apply false
+}
+
+def modVersion = file('../../VERSION').text.trim()
+
+subprojects {
+    apply plugin: 'java'
+    version = modVersion
+    group = 'dev.moddevtoolkit'
+    base.archivesName = "moddev-toolkit-${project.name}-${minecraft_version}"
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+    // The core and the shared client code are compiled into each loader's jar.
+    sourceSets {
+        main {
+            java.srcDirs rootProject.file('../../core/src/main/java'), rootProject.file('common/src/main/java')
+            resources.srcDirs rootProject.file('../../core/src/main/resources'), rootProject.file('common/src/main/resources')
+        }
+        // Drives a real game for the smoke test; never packed into the jar.
+        smoke {
+            java.srcDirs = [rootProject.file('common/src/smoke/java'), file('src/smoke/java')]
+            resources.srcDirs = [file('src/smoke/resources')]
+            compileClasspath += main.output + main.compileClasspath
+            runtimeClasspath += main.output + main.runtimeClasspath
+        }
+    }
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+    jar { from(rootProject.file('../../LICENSE')) { into 'META-INF' } }
+    processResources {
+        def props = [version: modVersion, minecraft: minecraft_version]
+        inputs.properties props
+        filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) { expand props }
+    }
+
+    // A fresh game folder without first-run screens, so the smoke test never meets old worlds or reports.
+    tasks.register('cleanSmoke', Delete) {
+        delete 'build/smoke'
+        doLast {
+            file('build/smoke').mkdirs()
+            file('build/smoke/options.txt').text = 'onboardAccessibility:false\npauseOnLostFocus:false\nlang:ru_ru\nguiScale:2\ntutorialStep:none\nrenderDistance:6\nsoundCategory_master:0.0\n'
+        }
+    }
+    tasks.configureEach { if (name == 'runSmoke') dependsOn 'cleanSmoke' }
+}
