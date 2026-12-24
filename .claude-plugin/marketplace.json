@@ -1,0 +1,12 @@
+{
+  "name": "moddev-toolkit",
+  "description": "Agent skill for ModDev Toolkit, the Minecraft mod that saves in-game test reports",
+  "owner": { "name": "drpg" },
+  "plugins": [
+    {
+      "name": "moddev-toolkit",
+      "source": "./plugins/moddev-toolkit",
+      "description": "Handle the open in-game test reports with /mdtl check"
+    }
+  ]
+}

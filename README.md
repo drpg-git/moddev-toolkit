@@ -15,7 +15,7 @@ The mod is client-only. It has no mixins, blocks, items or network packets. It n
 | `core/` | the report format in plain Java 8, without Minecraft |
 | `versions/<version>/common/` | code for one game version |
 | `versions/<version>/<loader>/` | the loader's entry point |
-| `skills/mdtl/` | the skill for agents |
+| `plugins/moddev-toolkit/` | the skill for agents, packed as a Claude Code plugin |
 
 Each folder in `versions/` is a separate Gradle build, so a new game version cannot break the older ones. To add a loader, implement `Platform` and call `init`, `tick` and `keyInScreen` from `ModDevToolkit`.
 
@@ -23,15 +23,35 @@ Supported now: Minecraft 1.21.1 on NeoForge and Fabric.
 
 ## The skill
 
-Copy `skills/mdtl` into `~/.claude/skills/` or into `.claude/skills/` of your mod project. Then `/mdtl check` handles every open report according to its note and tag, and `/mdtl check cascade_river_fix` handles one tag. The agent marks its work `fixed`; you confirm it in the game.
+The mod works without it: drop the jar into `mods`, and any agent can follow the `AGENTS.md` next to the reports. The skill adds a command that handles every open report according to its note and tag.
+
+**Claude Code**
+
+```
+/plugin marketplace add drpg-git/moddev-toolkit
+/plugin install moddev-toolkit@moddev-toolkit
+```
+
+Then run `/mdtl check`, or `/mdtl check cascade_river_fix` for one tag. If another command is already called `mdtl`, use the full name `/moddev-toolkit:mdtl check`.
+
+**Codex**
+
+```
+$skill-installer install https://github.com/drpg-git/moddev-toolkit/tree/main/plugins/moddev-toolkit/skills/mdtl
+```
+
+Restart Codex, then run `$mdtl check`.
+
+The agent marks its work `fixed`; you confirm it in the game.
 
 ## Building
 
-JDK 21 is required.
+JDK 21 is required for Minecraft 1.21.1 and JDK 25 for 26.3.
 
 ```
 cd core && ./gradlew test
-cd versions/1.21.1 && ./gradlew build
+cd versions/1.21.1   # or versions/26.3
+./gradlew build
 ./gradlew build -Ploaders=neoforge
 ./gradlew :neoforge:runSmoke
 ```

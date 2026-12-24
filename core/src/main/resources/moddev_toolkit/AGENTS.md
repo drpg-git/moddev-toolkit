@@ -51,7 +51,7 @@ Several reports under one tag usually show the same bug in different places. Rea
 ## Reproducing
 
 - Go to the spot: the `teleport` command in `report.md`.
-- Put the area into a test world: copy `world/area.nbt` to `<world>/generated/moddev_toolkit/structures/<name>.nbt` and run `/place template moddev_toolkit:<name>`.
+- Put the area into a test world: copy `world/area.nbt` to `<world>/generated/moddev_toolkit/structures/<name>.nbt` (Minecraft 1.21.1) or `<world>/generated/moddev_toolkit/structure/<name>.nbt` (26.3) and run `/place template moddev_toolkit:<name>`.
 
 ## Status
 

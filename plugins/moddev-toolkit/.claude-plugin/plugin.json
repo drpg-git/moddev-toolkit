@@ -1,0 +1,8 @@
+{
+  "name": "moddev-toolkit",
+  "description": "Handle in-game test reports saved by the ModDev Toolkit Minecraft mod: /mdtl check",
+  "author": { "name": "drpg" },
+  "homepage": "https://github.com/drpg-git/moddev-toolkit",
+  "repository": "https://github.com/drpg-git/moddev-toolkit",
+  "license": "MIT"
+}
