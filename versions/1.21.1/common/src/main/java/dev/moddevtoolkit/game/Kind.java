@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 public enum Kind {
     FULL(true, true),
     SCREENSHOT(true, false),
-    AREA(false, true),
+    AREA(true, true),
     MOB(true, true),
     STATE(false, false),
     INTERFACE(true, false);
@@ -17,6 +17,11 @@ public enum Kind {
     Kind(boolean images, boolean area) {
         this.images = images;
         this.area = area;
+    }
+
+    /** Whether pictures go into the report; only the world area lets the tester leave them out. */
+    boolean savesImages() {
+        return images && (this != AREA || ModDevToolkit.settings().areaScreenshot);
     }
 
     public String id() {

@@ -114,8 +114,29 @@ final class RadialScreen extends OwnScreen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    Component tipAt(double x, double y) {
+        int sector = sectorAt(x, y);
+        if (sector < 0) return Component.translatable("moddev_toolkit.tip.hub");
+        // Far outside the wheel the mouse still picks a sector, but a tip there would only be in the way.
+        if (Math.hypot(x - width / 2.0, y - centerY()) > OUTER) return null;
+        return Component.translatable("moddev_toolkit.tip." + (sector < kinds.length ? "kind." + kinds[sector].id() : "reports"));
+    }
+
+    /** Beside the wheel, on the side the mouse is on, so it never covers another sector. */
+    @Override
+    void drawTip(GuiGraphics graphics, Component tip, int mouseX, int mouseY) {
+        int limit = Math.min(190, width / 2 - OUTER - 23);
+        if (limit < 60) {
+            super.drawTip(graphics, tip, mouseX, mouseY);
+            return;
+        }
+        int x = mouseX < width / 2 ? width / 2 - OUTER - 6 - Ui.tipWidth(tip, limit) : width / 2 + OUTER + 6;
+        int h = font.split(tip, limit).size() * 10 + 8;
+        Ui.tipBox(graphics, tip, x, Math.max(2, Math.min(mouseY - h / 2, height - h - 2)), limit);
+    }
+
+    @Override
+    void content(GuiGraphics graphics, int mouseX, int mouseY) {
         int cx = width / 2;
         int cy = centerY();
         int hovered = sectorAt(mouseX, mouseY);

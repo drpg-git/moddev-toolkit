@@ -38,6 +38,7 @@ final class ReportListScreen extends OwnScreen {
     @Override
     protected void init() {
         String keep = rows == null || rows.getSelected() == null ? null : rows.getSelected().entry.get("id");
+        clearTips();
         w = Math.min(width - 12, 520);
         h = Math.min(height - 12, 330);
         x = (width - w) / 2;
@@ -52,16 +53,16 @@ final class ReportListScreen extends OwnScreen {
         rows.setX(x + 1);
 
         int half = (detailW - 4) / 2;
-        verify = button(detail, actions, half, 16, Component.translatable("moddev_toolkit.list.verify"), false, () -> false, () -> status("verified"));
-        reopen = button(detail + half + 4, actions, half, 16, Component.translatable("moddev_toolkit.list.reopen"), false, () -> false, () -> status("open"));
-        go = button(detail, actions + 19, half, 16, Component.translatable("moddev_toolkit.list.go"), false, () -> false, this::go);
-        button(detail + half + 4, actions + 19, half, 16, Component.translatable("moddev_toolkit.list.open"), false, () -> false,
-            () -> ModDevToolkit.open(rows.getSelected() == null ? ModDevToolkit.store().root : rows.getSelected().entry.folder));
+        verify = tip(button(detail, actions, half, 16, Component.translatable("moddev_toolkit.list.verify"), false, () -> false, () -> status("verified")), "verify");
+        reopen = tip(button(detail + half + 4, actions, half, 16, Component.translatable("moddev_toolkit.list.reopen"), false, () -> false, () -> status("open")), "reopen");
+        go = tip(button(detail, actions + 19, half, 16, Component.translatable("moddev_toolkit.list.go"), false, () -> false, this::go), "go");
+        tip(button(detail + half + 4, actions + 19, half, 16, Component.translatable("moddev_toolkit.list.open"), false, () -> false,
+            () -> ModDevToolkit.open(rows.getSelected() == null ? ModDevToolkit.store().root : rows.getSelected().entry.folder)), "folder");
 
         int row = y + h - FOOTER + 5;
         Component done = Component.translatable("moddev_toolkit.list.close");
         int doneW = font.width(done) + 14;
-        button(x + w - PAD - doneW, row, doneW, 16, done, false, () -> false, this::onClose);
+        tip(button(x + w - PAD - doneW, row, doneW, 16, done, false, () -> false, this::onClose), "close");
         int[] next = {x + PAD};
         int chips = 0;
         for (String name : List.of("one", "tag", "all")) chips += font.width(Component.translatable("moddev_toolkit.list.prompt_" + name)) + 13;
@@ -71,7 +72,19 @@ final class ReportListScreen extends OwnScreen {
         promptOne = prompt("one", next, row, () -> ModDevToolkit.oneReport(rows.getSelected().entry.folder));
         promptTag = prompt("tag", next, row, () -> "all reports with status: open and the tag " + rows.getSelected().entry.tagSlug());
         promptAll = prompt("all", next, row, () -> "all reports with status: open");
+        if (footerLabel > 0) tip(x + PAD, row, footerLabel - 6, 16, "prompt");
+        tip(x, y, w, HEADER, "counts");
+        tip(detail, y + HEADER + PAD, detailW, pictureH, "preview");
+        tip(detail, y + HEADER + PAD + pictureH + 3, detailW, actions - y - HEADER - PAD - pictureH - 6, "details");
         reload(keep);
+    }
+
+    @Override
+    Component tipAt(double x, double y) {
+        Row row = rows.at(x, y);
+        if (row != null) return row.tip();
+        if (rows.getSelected() == null && x >= detail && y < actions && y > this.y + HEADER) return null;
+        return super.tipAt(x, y);
     }
 
     private Button prompt(String name, int[] next, int top, Supplier<String> scope) {
@@ -83,7 +96,7 @@ final class ReportListScreen extends OwnScreen {
             copied = minecraft.keyboardHandler.getClipboard().replace("\r", "").equals(text);
         });
         next[0] += buttonW + 3;
-        return button;
+        return tip(button, "prompt_" + name);
     }
 
     private boolean anyOpen(String tag) {
@@ -249,6 +262,10 @@ final class ReportListScreen extends OwnScreen {
             clearEntries();
         }
 
+        Row at(double x, double y) {
+            return isMouseOver(x, y) ? getEntryAtPosition(x, y) : null;
+        }
+
         void add(ReportStore.Entry entry, String keep) {
             Row row = new Row(entry);
             addEntry(row);
@@ -286,6 +303,13 @@ final class ReportListScreen extends OwnScreen {
 
         Row(ReportStore.Entry entry) {
             this.entry = entry;
+        }
+
+        /** The row cuts long notes, so the tip shows all of it. */
+        Component tip() {
+            String status = entry.get("status");
+            var text = Component.empty().append(ReportStore.STATUSES.contains(status) ? Component.translatable("moddev_toolkit.tip.status." + status) : Component.literal(status));
+            return entry.note.isEmpty() ? text : text.append("\n\n" + (entry.note.length() > 400 ? entry.note.substring(0, 400) + "…" : entry.note));
         }
 
         @Override

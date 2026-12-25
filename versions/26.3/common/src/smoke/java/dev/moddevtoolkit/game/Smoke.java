@@ -67,11 +67,11 @@ public final class Smoke {
             wait = 60;
         });
         step("press key", world(), () -> press());
-        step("point at mob", () -> mc.gui.screen() instanceof RadialScreen, () -> hover(30, 49));
+        step("point at mob", () -> mc.gui.screen() instanceof RadialScreen, () -> { hover(30, 49); wait = 14; });
         step("menu", () -> true, () -> shot("menu"));
         step("pick full", () -> true, () -> ((RadialScreen) mc.gui.screen()).pick(0));
         step("fill form", () -> mc.gui.screen() instanceof ReportFormScreen, () -> ((ReportFormScreen) mc.gui.screen()).fill("Каскад: проверка", "Вода висит в воздухе\nи не падает"));
-        step("form", () -> true, () -> shot("form"));
+        step("form", () -> true, () -> { tips(); shot("form"); });
         step("save full", () -> true, () -> ((ReportFormScreen) mc.gui.screen()).save());
         step("aim at cow", saved(1), () -> press());
         step("pick mob", () -> mc.gui.screen() instanceof RadialScreen, () -> ((RadialScreen) mc.gui.screen()).pick(3));
@@ -120,7 +120,24 @@ public final class Smoke {
                 mc.keyboardHandler.setClipboard(before);
             }
         });
-        step("list", () -> true, () -> shot("list"));
+        step("list", () -> true, () -> { tips(); shot("list"); hoverButton("moddev_toolkit.list.prompt_all"); wait = 14; });
+        step("list tip", () -> true, () -> { shot("list_tip"); mc.gui.screen().onClose(); });
+        step("area", world(), () -> press());
+        step("pick area", () -> mc.gui.screen() instanceof RadialScreen, () -> ((RadialScreen) mc.gui.screen()).pick(2));
+        step("area form", () -> mc.gui.screen() instanceof ReportFormScreen, () -> { tips(); hoverButton("moddev_toolkit.form.shot"); wait = 14; });
+        step("save area", () -> true, () -> { shot("form_area"); ((ReportFormScreen) mc.gui.screen()).save(); });
+        step("area without screenshot", saved(4), () -> {
+            check(Files.exists(newest().resolve("screen.png")), "the area report has no screenshot");
+            press();
+        });
+        step("pick area again", () -> mc.gui.screen() instanceof RadialScreen, () -> ((RadialScreen) mc.gui.screen()).pick(2));
+        step("turn the screenshot off", () -> mc.gui.screen() instanceof ReportFormScreen, () -> click("moddev_toolkit.form.shot"));
+        step("save without it", () -> true, () -> { shot("form_area_off"); ((ReportFormScreen) mc.gui.screen()).save(); });
+        step("nothing extra was saved", saved(5), () -> {
+            check(!Files.exists(newest().resolve("screen.png")) && Files.exists(newest().resolve("world/blocks.txt")), "the screenshot was saved although it was off");
+            ModDevToolkit.settings().areaScreenshot = true;
+            ModDevToolkit.saveSettings();
+        });
         step("done", () -> true, () -> {
             check(!mc.gui.hud.isHidden(), "HUD was left hidden");
             check(reports().stream().allMatch(r -> Files.exists(r.folder.resolve("report.md"))), "report.md missing");
@@ -176,6 +193,31 @@ public final class Smoke {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static Path newest() {
+        return reports().stream().map(r -> r.folder).max(java.util.Comparator.comparing(f -> f.getFileName().toString())).orElseThrow();
+    }
+
+    /** Everything that can be pressed or typed into must explain itself. */
+    private static void tips() {
+        OwnScreen screen = (OwnScreen) mc.gui.screen();
+        for (var child : screen.children()) {
+            if (!(child instanceof net.minecraft.client.gui.components.AbstractWidget w) || w.isFocused() && !(w instanceof net.minecraft.client.gui.components.ObjectSelectionList<?>)) continue;
+            var tip = w instanceof net.minecraft.client.gui.components.ObjectSelectionList<?> ? screen.tipAt(w.getX() + 30, w.getY() + 15) : screen.tipAt(w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2);
+            check(tip != null && !tip.getString().contains("moddev_toolkit."), "no tip for " + w.getMessage().getString());
+        }
+    }
+
+    private static void hoverButton(String key) {
+        String label = net.minecraft.network.chat.Component.translatable(key).getString();
+        for (var child : mc.gui.screen().children()) {
+            if (child instanceof net.minecraft.client.gui.components.Button b && b.getMessage().getString().equals(label)) {
+                hover(b.getX() + 6 - mc.gui.screen().width / 2.0, b.getY() + 5 - mc.gui.screen().height / 2.0);
+                return;
+            }
+        }
+        check(false, "no button " + key);
     }
 
     private static void click(String key) {

@@ -97,6 +97,31 @@ final class Ui {
         RenderSystem.disableBlend();
     }
 
+    /** Explanation next to the mouse, kept inside the window. */
+    static void tip(GuiGraphics g, Component text, int mouseX, int mouseY, int screenW, int screenH) {
+        int limit = Math.min(190, screenW - 20);
+        int w = tipWidth(text, limit);
+        int h = font().split(text, limit).size() * 10 + 8;
+        int x = mouseX + 10 + w > screenW - 2 ? Math.max(2, mouseX - 6 - w) : mouseX + 10;
+        int y = mouseY + 12 + h > screenH - 2 ? Math.max(2, mouseY - 6 - h) : mouseY + 12;
+        tipBox(g, text, x, y, limit);
+    }
+
+    static int tipWidth(Component text, int limit) {
+        int w = 0;
+        for (var line : font().split(text, limit)) w = Math.max(w, font().width(line));
+        return w + 11;
+    }
+
+    static void tipBox(GuiGraphics g, Component text, int x, int y, int limit) {
+        int lines = font().split(text, limit).size();
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        framed(g, x, y, tipWidth(text, limit), lines * 10 + 8, 0xFF2A313D, 0xFF667389);
+        wrapped(g, text, x + 6, y + 5, limit, lines, TEXT);
+        g.pose().popPose();
+    }
+
     static int status(String status) {
         return switch (status) {
             case "open" -> OPEN;
@@ -169,6 +194,24 @@ final class Ui {
             framed(g, getX(), getY(), width, height, fill, edge);
             String label = fit(getMessage().getString(), width - 4);
             text(g, label, getX() + (width - font().width(label) + 1) / 2, getY() + (height - 7) / 2, color);
+        }
+    }
+
+    /** Quiet on purpose: a small box with a grey label. */
+    static final class Check extends Button {
+        private final BooleanSupplier on;
+
+        Check(int x, int y, Component label, BooleanSupplier on, Runnable toggle) {
+            super(x, y, font().width(label) + 14, 11, label, b -> toggle.run(), DEFAULT_NARRATION);
+            this.on = on;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int color = isHoveredOrFocused() ? TEXT : MUTED;
+            framed(g, getX(), getY() + 1, 9, 9, FIELD, isHoveredOrFocused() ? 0xFF667389 : LINE);
+            if (on.getAsBoolean()) g.fill(getX() + 3, getY() + 4, getX() + 6, getY() + 7, color);
+            text(g, getMessage(), getX() + 13, getY() + 2, color);
         }
     }
 }

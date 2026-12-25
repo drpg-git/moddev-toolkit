@@ -211,7 +211,10 @@ public final class Capture {
     }
 
     private void pictures(Kind kind, Report report) {
-        if (!kind.images) return;
+        if (!kind.savesImages()) {
+            if (kind.images) report.gaps.add("Screenshot: the tester turned it off.");
+            return;
+        }
         StringBuilder md = new StringBuilder("![Screen](screen.png)\n");
         report.attach("screen.png", "What the player saw", file -> write(withHud, file));
         if (clean != null) {

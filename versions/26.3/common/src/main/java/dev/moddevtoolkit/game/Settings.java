@@ -12,6 +12,7 @@ public final class Settings {
     public String folder = "moddev_reports";
     public int logMinutes = 5;
     public int radius = 16;
+    public boolean areaScreenshot = true;
     public boolean centerOnLook = true;
     public boolean chunkNbt = true;
     public String lastTag = "";

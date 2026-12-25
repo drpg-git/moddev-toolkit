@@ -44,6 +44,7 @@ final class ReportFormScreen extends OwnScreen {
     @Override
     protected void init() {
         closePicture();
+        clearTips();
         w = Math.min(width - 12, kind.images ? 440 : 300);
         h = Math.min(height - 12, 250);
         x = (width - w) / 2;
@@ -67,6 +68,7 @@ final class ReportFormScreen extends OwnScreen {
             String label = Ui.fit(known.title, 110);
             int chipW = font.width(label) + 10;
             if (chip + chipW > form + formW) break;
+            tip(chip, row, chipW, 14, () -> Component.translatable("moddev_toolkit.tip.known", known.title));
             button(chip, row, chipW, 14, Component.literal(label), false, () -> tagText.trim().equals(known.title), () -> tag.setValue(known.title));
             chip += chipW + 3;
         }
@@ -74,8 +76,8 @@ final class ReportFormScreen extends OwnScreen {
 
         int bottom = y + h - PAD - 20;
         int half = (formW - 4) / 2;
-        button(form, bottom, half, 20, CommonComponents.GUI_CANCEL, false, () -> false, this::onClose);
-        button(form + half + 4, bottom, formW - half - 4, 20, Component.translatable("moddev_toolkit.form.save"), true, () -> false, this::save);
+        tip(button(form, bottom, half, 20, CommonComponents.GUI_CANCEL, false, () -> false, this::onClose), "cancel");
+        tip(button(form + half + 4, bottom, formW - half - 4, 20, Component.translatable("moddev_toolkit.form.save"), true, () -> false, this::save), "save");
 
         bottom -= 5;
         if (kind.area && kind != Kind.MOB) {
@@ -92,7 +94,36 @@ final class ReportFormScreen extends OwnScreen {
         note.setValue(noteText);
         note.setValueListener(text -> noteText = text);
         addRenderableWidget(note);
+        tip(x, y, w, HEADER, "kind." + kind.id());
+        tip(form, y + HEADER + PAD, formW, 26, "tag");
+        tip(form, noteTop - 11, formW, noteHeight + 11, "note");
+        if (side > 0) sideWidgets();
         setInitialFocus(tagText.isEmpty() ? tag : note);
+    }
+
+    /** No tip over the box the tester types in; its label still has one. */
+    @Override
+    Component tipAt(double mouseX, double mouseY) {
+        boolean inForm = mouseX >= form && mouseX < form + formW;
+        int tagTop = y + HEADER + PAD + 10;
+        if (inForm && note.isFocused() && mouseY >= noteTop && mouseY < noteTop + noteHeight) return null;
+        if (inForm && tag.isFocused() && mouseY >= tagTop && mouseY < tagTop + 16) return null;
+        return super.tipAt(mouseX, mouseY);
+    }
+
+    private void sideWidgets() {
+        int left = x + PAD;
+        int top = y + HEADER + PAD;
+        int pictureH = side * 9 / 16;
+        tip(left, top, side, pictureH, () -> Component.translatable(kind.savesImages() ? "moddev_toolkit.tip.picture" : "moddev_toolkit.tip.picture.off"));
+        if (kind == Kind.AREA) {
+            Settings settings = ModDevToolkit.settings();
+            tip(addRenderableWidget(new Ui.Check(left, y + h - PAD - 11, Component.translatable("moddev_toolkit.form.shot"), () -> settings.areaScreenshot, () -> {
+                settings.areaScreenshot = !settings.areaScreenshot;
+                ModDevToolkit.saveSettings();
+            })), "shot");
+        }
+        tip(left, top + pictureH + 4, side, y + h - PAD - 14 - top - pictureH, "facts");
     }
 
     private void areaChoices() {
@@ -105,11 +136,12 @@ final class ReportFormScreen extends OwnScreen {
             int radius = sizes.get(i);
             button(left + i * cell, sizeTop, cell - 2, 14, Component.literal(String.valueOf(radius * 2 + 1)), false, () -> settings.radius == radius, () -> settings.radius = radius);
         }
+        tip(form, sizeTop, formW, 14, "size");
         int half = (form + formW - left - 2) / 2;
-        button(left, centerTop, half, 14, Component.translatable("moddev_toolkit.form.center.player"), false,
-            () -> !settings.centerOnLook || capture.lookPos == null, () -> settings.centerOnLook = false);
-        button(left + half + 2, centerTop, half, 14, Component.translatable("moddev_toolkit.form.center.look"), false,
-            () -> settings.centerOnLook && capture.lookPos != null, () -> settings.centerOnLook = true).active = capture.lookPos != null;
+        tip(button(left, centerTop, half, 14, Component.translatable("moddev_toolkit.form.center.player"), false,
+            () -> !settings.centerOnLook || capture.lookPos == null, () -> settings.centerOnLook = false), "center.player");
+        tip(button(left + half + 2, centerTop, half, 14, Component.translatable("moddev_toolkit.form.center.look"), false,
+            () -> settings.centerOnLook && capture.lookPos != null, () -> settings.centerOnLook = true), capture.lookPos == null ? "center.none" : "center.look").active = capture.lookPos != null;
     }
 
     private int labelWidth() {
@@ -151,6 +183,7 @@ final class ReportFormScreen extends OwnScreen {
             if (shot != null) picture = new Ui.Picture(Ui.Picture.cover(shot, (side - 2) * scale, (pictureH - 2) * scale));
         }
         if (picture != null) picture.draw(graphics, left + 1, top + 1, side - 2, pictureH - 2);
+        if (!kind.savesImages()) graphics.fill(left + 1, top + 1, left + side - 1, top + pictureH - 1, 0xC00E1117);
         int line = top + pictureH + 6;
         if (capture.screen != null) line = fact(graphics, "screen", capture.screen.getTitle().getString(), left, line);
         line = fact(graphics, "position", text(capture.playerPos), left, line);
