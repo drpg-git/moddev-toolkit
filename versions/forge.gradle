@@ -1,0 +1,61 @@
+// The game keeps obfuscated member names in Forge up to 1.20.4, so the jar has to be renamed to them.
+def srg = game < 12005
+// Forge takes one entry class per mod and one folder of classes per mod, so the smoke test joins the mod's own sources.
+// -PsmokeJar packs it into a jar of its own, to test the finished jar in an ordinary installation.
+def smokeJar = project.hasProperty('smokeJar')
+def withSmoke = smokeJar || gradle.startParameter.taskNames.any { it.endsWith('runSmoke') }
+def suffix = smokeJar ? 'smoke' : ''
+// Its classes go to a build folder of their own, so they can never end up in the mod's jar.
+if (withSmoke) layout.buildDirectory = file('build/withSmoke')
+
+apply plugin: 'net.minecraftforge.gradle'
+
+if (withSmoke) {
+    sourceSets.main.java.srcDir tasks.named('prepareSmokeSources')
+    tasks.named('jar') { enabled = smokeJar; archiveClassifier = suffix }
+    // Forge 26.4.1 skips every @Mod.EventBusSubscriber class, so the mod's entry class starts the test there.
+    if (game >= 260400) tasks.named('prepareSources') {
+        doLast {
+            def entry = output.file('dev/moddevtoolkit/forge/ModDevToolkitForge.java').get().asFile
+            def text = entry.text
+            entry.text = text.replace('ForgeClient.start(context);', '{ ForgeClient.start(context); SmokeForge.start(); }')
+            if (entry.text == text) throw new GradleException('The entry class has changed: ' + entry)
+        }
+    }
+}
+tasks.named('compileSmokeJava') { enabled = !withSmoke }
+
+minecraft {
+    if (game < 260100) mappings channel: 'official', version: minecraft_version
+    runs {
+        register('client') {
+            workingDir = layout.projectDirectory.dir(withSmoke ? 'build/smoke' : 'run')
+            // Otherwise the launcher downloads the game's assets into the player's own .minecraft folder.
+            environment 'APPDATA', rootProject.file('build/launcher').path
+            // Forge 48 looks for the mod's folder in this variable, but its run settings leave it out.
+            if (game == 12002) environment 'MOD_CLASSES', "moddev_toolkit%%${layout.buildDirectory.dir('sourceSets/main').get().asFile.path}"
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:$minecraft_version-$forge_version")
+}
+
+if (srg) {
+    apply plugin: 'net.minecraftforge.renamer'
+    renamer.mappings.from minecraft.dependency.toSrgFile
+    tasks.named('jar') { archiveClassifier = 'unobfuscated'; destinationDirectory = layout.buildDirectory.dir('unobfuscated') }
+    renamer.classes(tasks.named('jar', Jar)) { archiveClassifier = suffix }
+}
+
+// Forge knows its own run names only, so the smoke test is the client run in another folder.
+tasks.register('runSmoke') { dependsOn 'runClient' }
+tasks.configureEach { if (withSmoke && name == 'runClient') dependsOn 'cleanSmoke' }

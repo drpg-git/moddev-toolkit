@@ -1,0 +1,17 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "moddev_toolkit"
+version = "${version}"
+displayName = "ModDev Toolkit"
+description = "Saves in-game test reports that coding agents can read."
+
+[[dependencies.moddev_toolkit]]
+modId = "minecraft"
+type = "required"
+# The same for NeoForge 1.20.2.
+mandatory = true
+versionRange = "[${from},${before})"
+side = "CLIENT"

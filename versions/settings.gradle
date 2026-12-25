@@ -1,0 +1,29 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+        maven { url = 'https://maven.minecraftforge.net/' }
+    }
+}
+// Game versions need Java 17, 21 or 25; Gradle downloads the ones that are missing.
+plugins { id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0' }
+
+rootProject.name = 'moddev-toolkit'
+
+// Pick what to build, for example: gradlew build -Pmc=1.21.1,26.3 -Ploaders=neoforge
+def all = rootDir.listFiles().findAll { new File(it, 'gradle.properties').exists() }*.name
+def wanted = providers.gradleProperty('mc').map { it.split(',') as List }.getOrElse(all)
+def loaders = providers.gradleProperty('loaders').getOrElse('fabric,forge,neoforge').split(',')
+wanted.each { mc ->
+    def versions = new Properties()
+    file("$mc/gradle.properties").withInputStream { versions.load(it) }
+    loaders.each { loader ->
+        if (loader == 'fabric' || versions["${loader}_version"]) {
+            include "$mc:$loader"
+            project(":$mc:$loader").projectDir = file("$mc/$loader")
+            project(":$mc:$loader").buildFileName = "../../${loader}.gradle"
+            file("$mc/$loader").mkdirs()
+        }
+    }
+}

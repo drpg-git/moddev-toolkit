@@ -7,6 +7,7 @@ A tester saved these reports from inside a running Minecraft game with the ModDe
 ```
 moddev_reports/
   AGENTS.md            this guide
+  settings.json        the tester's choices for agents
   INDEX.md             one row per report, newest first (generated)
   <tag>/               one feature or bug, for example cascade_river_fix
     TAG.md             what the tag is about; people and agents may edit it
@@ -31,6 +32,13 @@ moddev_reports/
 
 A report holds only what its kind needs. The `Files` table in `report.md` lists what is there, and `Not captured` lists what is missing and why.
 
+## The tester's settings
+
+Read `settings.json` first, if it exists.
+
+- `master_prompt`: the tester's own instructions for every task. Follow them like the task itself; a report's note wins where the two differ. Empty means there are none.
+- `split_chats_by_tag`: see "Separate chats".
+
 ## Reading order
 
 1. Pick work: read `INDEX.md`, or run `grep -rl "^status: open" --include=report.md .` for the current state.
@@ -48,10 +56,20 @@ Several reports under one tag usually show the same bug in different places. Rea
 - `seed` with `position` lets you regenerate the same terrain. Generation bugs reproduce only in new chunks, so use a new world with the same seed, mods and versions.
 - Mods marked `"dev": true` in `mods.json` run from a build folder. For the others, a recent `modified` time points to the jar under test.
 
+## Separate chats
+
+When `settings.json` has `"split_chats_by_tag": true` and your task covers open reports of two or more tags, split it. With one tag or one report, work in this chat as usual.
+
+1. This chat is the coordinator. List the tags with open reports; change no code here.
+2. Start one separate chat (session, thread) per tag. Give it the path of this folder, the scope "all reports with status: open and the tag <tag>", the text of `master_prompt`, and the instruction to read this file and work on that tag only.
+3. Chats that change the same project must not overwrite each other: give each its own git worktree or branch, or run them one after another.
+4. If you cannot start chats, use one subagent per tag. If you have no subagents either, print a ready prompt for every tag, so the tester can paste each into a new chat, and stop.
+5. When the chats are done, check the `status` lines, then report the result per tag here, including branches that still have to be merged.
+
 ## Reproducing
 
 - Go to the spot: the `teleport` command in `report.md`.
-- Put the area into a test world: copy `world/area.nbt` to `<world>/generated/moddev_toolkit/structures/<name>.nbt` (Minecraft 1.21.1) or `<world>/generated/moddev_toolkit/structure/<name>.nbt` (26.3) and run `/place template moddev_toolkit:<name>`.
+- Put the area into a test world: copy `world/area.nbt` to `<world>/generated/moddev_toolkit/structures/<name>.nbt` (Minecraft before 26.1) or `<world>/generated/moddev_toolkit/structure/<name>.nbt` (26.1 and newer) and run `/place template moddev_toolkit:<name>`.
 
 ## Status
 

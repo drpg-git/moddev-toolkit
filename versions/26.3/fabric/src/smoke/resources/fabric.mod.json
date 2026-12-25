@@ -1,1 +1,0 @@
-{"schemaVersion":1,"id":"moddev_toolkit_smoke","version":"1","environment":"client","entrypoints":{"client":["dev.moddevtoolkit.fabric.SmokeFabric"]},"depends":{"moddev_toolkit":"*"}}

@@ -1,0 +1,29 @@
+# Plain renames between game versions: condition | regular expression | replacement.
+# Sources are written with the newest names; anything that is more than a rename uses //#if in the source.
+< 26.1 | \bGuiGraphicsExtractor\b | GuiGraphics
+< 26.1 | \bg\.text\(font | g.drawString(font
+< 26.1 | \bextractRenderState\b | render
+< 26.1 | \bextract(Background|Contents?|ListBackground|ListSeparators|Selection)\b | render$1
+< 1.21.4 | \bmaxScrollAmount\b | getMaxScrollAmount
+< 1.21.4 | \bscrollBarX\b | getScrollbarPosition
+< 26.2 | \bgui\.screen\(\) | screen
+< 26.2 | \bgui\.setScreen\( | setScreen(
+< 26.2 | \bgui\.overlay\(\) | getOverlay()
+< 1.21.11 | \brenderContents\b | renderWidget
+< 1.21.11 | \bnet\.minecraft\.util\.Util\b | net.minecraft.Util
+< 1.21.11 | \.identifier\(\) | .location()
+< 1.21.11 | \bIdentifier\b | ResourceLocation
+< 1.21 | \bResourceLocation\.fromNamespaceAndPath\( | new ResourceLocation(
+< 1.21.6 | \bgetCurrentVersion\(\)\.name\(\) | getCurrentVersion().getName()
+< 26.2 | \bgameRenderer\.mainRenderTarget\(\) | getMainRenderTarget()
+< 1.21.11 | \bgraphicsPreset\(\) | graphicsMode()
+< 1.21.2 | \bmc\.schedule\( | mc.tell(
+< 1.21.2 | \bgetMinY\(\) | getMinBuildHeight()
+< 1.21.2 | \blevel\.getMaxY\(\) | (level.getMaxBuildHeight() - 1)
+< 1.21.2 | \blookupOrThrow\( | registryOrThrow(
+< 26.1 | \bgetDefaultClockTime\(\) | getDayTime()
+< 1.21.11 | \bgetDifficulty\(\)\.getSerializedName\(\) | getDifficulty().getKey()
+< 1.21.9 | \bisClientSide\(\) | isClientSide
+< 26.1 | \bkeymapping\.v1\.KeyMappingHelper\b | keybinding.v1.KeyBindingHelper
+< 26.1 | \bKeyMappingHelper\.registerKeyMapping\b | KeyBindingHelper.registerKeyBinding
+< 26.4 | \bwidget\.isVisible\(\) | widget.visible

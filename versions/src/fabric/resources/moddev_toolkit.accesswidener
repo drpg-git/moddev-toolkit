@@ -1,0 +1,4 @@
+accessWidener v2 ${namespace}
+# Read-only use: AI goals for target_entity.txt. Forge and NeoForge already make these fields public.
+accessible field net/minecraft/world/entity/Mob goalSelector Lnet/minecraft/world/entity/ai/goal/GoalSelector;
+accessible field net/minecraft/world/entity/Mob targetSelector Lnet/minecraft/world/entity/ai/goal/GoalSelector;

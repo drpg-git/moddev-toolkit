@@ -1,0 +1,165 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+    id 'net.fabricmc.fabric-loom-remap' version '1.20.2' apply false
+    id 'net.neoforged.moddev' version '2.0.151' apply false
+    id 'net.minecraftforge.gradle' version '7.0.42' apply false
+    id 'net.minecraftforge.renamer' version '1.1.8' apply false
+}
+
+def modVersion = file('../VERSION').text.trim()
+
+/**
+ * Turns the one source tree, written for the newest game, into the source for one game version:
+ * keeps the matching branches of "//#if MC >= 1.21.9 ... //#else ... //#endif" and applies renames.txt.
+ */
+abstract class PrepareSources extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getSources()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getRenames()
+    @Input abstract Property<String> getGame()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+
+    /** 1.21.9 becomes 12109 and 26.3 becomes 260300, so versions can be compared. */
+    static int number(String version) {
+        def parts = version.trim().split(/\./).collect { it as int }
+        return parts[0] * 10000 + (parts.size() > 1 ? parts[1] * 100 : 0) + (parts.size() > 2 ? parts[2] : 0)
+    }
+
+    boolean matches(String condition) {
+        def m = condition.trim() =~ /^(MC\s*)?(>=|<)\s*([\d.]+)$/
+        if (!m.matches()) throw new GradleException("Bad condition: $condition")
+        def newer = number(game.get()) >= number(m.group(3))
+        return m.group(2) == '>=' ? newer : !newer
+    }
+
+    @TaskAction
+    void run() {
+        def rules = renames.get().asFile.readLines('UTF-8').findAll { it.trim() && !it.startsWith('#') }
+            .collect { it.split(/\s+\|\s+/, 3) }.findAll { matches(it[0]) }
+        def target = output.get().asFile
+        project.delete(target.listFiles())
+        sources.asFileTree.visit { file ->
+            if (file.directory) return
+            def out = new File(target, file.path)
+            out.parentFile.mkdirs()
+            out.setText(convert(file.file, rules), 'UTF-8')
+        }
+    }
+
+    String convert(File file, List rules) {
+        boolean inside = false, taken = false, keep = true
+        def lines = file.readLines('UTF-8').collect { line ->
+            def text = line.trim()
+            if (text.startsWith('//#')) {
+                if (text.startsWith('//#if ')) {
+                    if (inside) throw new GradleException("Nested //#if in $file")
+                    inside = true
+                    keep = taken = matches(text.substring(6))
+                } else if (text.startsWith('//#elseif ')) {
+                    keep = !taken && matches(text.substring(10))
+                    taken |= keep
+                } else if (text == '//#else') {
+                    keep = !taken
+                } else if (text == '//#endif') {
+                    inside = false
+                    keep = true
+                } else throw new GradleException("Bad line in $file: $text")
+                return ''
+            }
+            return keep ? line.replaceFirst(/\/\/\$\$ ?/, '') : ''
+        }
+        if (inside) throw new GradleException("Missing //#endif in $file")
+        def text = lines.join('\n') + '\n'
+        rules.each { text = text.replaceAll(it[1], it[2]) }
+        return text
+    }
+}
+
+subprojects {
+    if (!parent.parent) return // the folder of a game version
+    def minecraft = parent.name
+    def loader = name
+    def java = parent.property('java_version') as int
+    def number = PrepareSources.number(minecraft)
+    ext.minecraft_version = minecraft
+    ext.game = number
+
+    // Loom reads this file while it sets the project up, so it is written right away.
+    ext.widener = { String namespace ->
+        def file = file('build/widener/moddev_toolkit.accesswidener')
+        file.parentFile.mkdirs()
+        file.text = rootProject.file('src/fabric/resources/moddev_toolkit.accesswidener').text.replace('${namespace}', namespace)
+        return file
+    }
+
+    apply plugin: 'java'
+    version = modVersion
+    group = 'dev.moddevtoolkit'
+    base.archivesName = "moddev-toolkit-$loader-$minecraft"
+    project.extensions.getByType(JavaPluginExtension).toolchain.languageVersion = JavaLanguageVersion.of(java)
+
+    def prepare = { String name, List<String> folders ->
+        tasks.register(name, PrepareSources) {
+            sources.from(folders.collect { rootProject.file("src/$it/java") })
+            renames = rootProject.file('src/renames.txt')
+            game = minecraft
+            output = layout.buildDirectory.dir("sources/$name")
+        }
+    }
+    def mainSources = prepare('prepareSources', ['common', loader])
+    def smokeSources = prepare('prepareSmokeSources', ['smoke', "smoke-$loader"])
+
+    // The core and the shared client code are compiled into each loader's jar.
+    sourceSets {
+        main {
+            it.java.srcDirs = [rootProject.file('../core/src/main/java'), mainSources]
+            resources.srcDirs = [rootProject.file('../core/src/main/resources'), rootProject.file('src/common/resources'), rootProject.file("src/$loader/resources")]
+        }
+        // Drives a real game for the smoke test; never packed into the jar.
+        smoke {
+            it.java.srcDirs = [smokeSources]
+            resources.srcDirs = [rootProject.file("src/smoke-$loader/resources")]
+            compileClasspath += main.output + main.compileClasspath
+            runtimeClasspath += main.output + main.runtimeClasspath
+        }
+    }
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+    jar { from(rootProject.file('../LICENSE')) { into 'META-INF' } }
+    processResources {
+        def props = [version: modVersion, java: java, from: parent.property('minecraft_from'), before: parent.property('minecraft_before'),
+            pack: number >= 12109 ? '"min_format": 65, "max_format": 999' : '"pack_format": 15, "supported_formats": [15, 999]',
+            namespace: java >= 25 ? 'official' : 'named']
+        inputs.properties props
+        filesMatching(['fabric.mod.json', 'pack.mcmeta', 'META-INF/*.toml', '*.accesswidener']) { expand props }
+        // NeoForge read the old file name until 1.20.5.
+        if (loader == 'neoforge' && number < 12005) {
+            rename 'neoforge.mods.toml', 'mods.toml'
+            from(rootProject.file('src/forge/resources')) { include 'pack.mcmeta' }
+        }
+    }
+
+    // A fresh game folder without first-run screens, so the smoke test never meets old worlds or reports.
+    tasks.register('cleanSmoke', Delete) {
+        delete 'build/smoke'
+        doLast {
+            file('build/smoke').mkdirs()
+            file('build/smoke/options.txt').text = 'onboardAccessibility:false\npauseOnLostFocus:false\nlang:ru_ru\nguiScale:2\ntutorialStep:none\nrenderDistance:6\nsoundCategory_master:0.0\n'
+        }
+    }
+    tasks.configureEach { if (name == 'runSmoke') dependsOn 'cleanSmoke' }
+
+    // The mod together with its smoke test, to test a finished jar in an ordinary installation.
+    if (loader == 'neoforge') tasks.register('smokeJar', Jar) {
+        archiveClassifier = 'smoke'
+        destinationDirectory = layout.buildDirectory.dir('smokeJar')
+        from sourceSets.main.output, sourceSets.smoke.output
+    }
+
+    // Every finished jar ends up in one folder.
+    tasks.register('collectJar', Copy) {
+        dependsOn 'assemble'
+        from layout.buildDirectory.dir('libs')
+        include "${base.archivesName.get()}-${modVersion}.jar"
+        into rootProject.file('../dist')
+    }
+    tasks.named('build') { dependsOn 'collectJar' }
+}

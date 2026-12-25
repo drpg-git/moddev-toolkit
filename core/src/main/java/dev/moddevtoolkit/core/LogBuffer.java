@@ -36,7 +36,7 @@ public final class LogBuffer {
     private static final int MAX_CHARS = 8_000_000;
     private static final int MAX_PROBLEMS = 200;
 
-    private final long keepMillis;
+    private long keepMillis;
     private final ArrayDeque<Line> lines = new ArrayDeque<>();
     /** Distinct errors since launch, so a crash during loading is not lost when its lines age out. */
     private final Map<String, Integer> problems = new LinkedHashMap<>();
@@ -44,6 +44,11 @@ public final class LogBuffer {
 
     public LogBuffer(long keepMillis) {
         this.keepMillis = keepMillis;
+    }
+
+    /** Lines that have already aged out do not come back when the time grows. */
+    public synchronized void keep(long millis) {
+        keepMillis = millis;
     }
 
     public synchronized void add(Line line) {
