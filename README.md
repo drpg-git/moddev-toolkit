@@ -32,7 +32,15 @@ The mod works without it: drop the jar into `mods`, and any agent can follow the
 /plugin install moddev-toolkit@moddev-toolkit
 ```
 
-Then run `/mdtl check`, or `/mdtl check cascade_river_fix` for one tag. If another command is already called `mdtl`, use the full name `/moddev-toolkit:mdtl check`.
+Then run one of these:
+
+| Command | What it does |
+| --- | --- |
+| `/mdtl check` | handles all open reports |
+| `/mdtl tag cascade_river_fix mob_ai` | handles the open reports of these tags, one tag or several |
+| `/mdtl tag` | lists the tags and how many open reports each has |
+
+If another command is already called `mdtl`, use the full name `/moddev-toolkit:mdtl check`.
 
 **Codex**
 
@@ -40,7 +48,7 @@ Then run `/mdtl check`, or `/mdtl check cascade_river_fix` for one tag. If anoth
 $skill-installer install https://github.com/drpg-git/moddev-toolkit/tree/main/plugins/moddev-toolkit/skills/mdtl
 ```
 
-Restart Codex, then run `$mdtl check`.
+Restart Codex, then run `$mdtl check` or `$mdtl tag cascade_river_fix`.
 
 The report list in the game (F9, Reports) can copy a ready prompt for one report, a whole tag or all open reports. Paste it into any agent.
 

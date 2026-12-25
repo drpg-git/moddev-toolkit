@@ -1,7 +1,7 @@
 ---
 name: mdtl
-description: Work with in-game test reports saved by the ModDev Toolkit Minecraft mod. Use for `/mdtl check`, when the user mentions ModDev Toolkit, a report or tag from the game, or a moddev_reports folder, or asks to fix bugs they noted while playtesting a mod.
-argument-hint: check [tag or report id]
+description: Work with in-game test reports saved by the ModDev Toolkit Minecraft mod. Use for `/mdtl check`, `/mdtl tag`, when the user mentions ModDev Toolkit, a report or tag from the game, or a moddev_reports folder, or asks to fix bugs they noted while playtesting a mod.
+argument-hint: check [tag or report id] | tag [tag ...]
 ---
 
 # ModDev Toolkit reports
@@ -28,6 +28,15 @@ Handle every report with `status: open`: do what its note asks, in the context o
 Work through all of them; do not stop after the first. Ask the user only when two readings of a note would lead to different code. Do not commit or push unless the user or the project's rules say so.
 
 The tester then opens the report list in the game, goes to the place and confirms or reopens the fix.
+
+## `/mdtl tag [tag ...]`
+
+Handle the open reports of the named tags only, one tag after another, with the same steps as `check`. Example with two tags: `/mdtl tag cascade_river_fix mob_ai`. Leave every other tag alone, even if its reports look related; mention the relation in the summary.
+
+- **A tag** is a folder in `moddev_reports/`. Accept the folder name (`cascade_river_fix`) or the title from its `TAG.md` ("Cascade river fix"), in any letter case. Separate several tags with spaces, or with commas when a title has spaces in it.
+- **No such tag:** do not guess and change nothing for it. Show the closest existing tags and continue with the others.
+- **No open reports under a tag:** say so, with the number of its `fixed` reports that wait for the tester.
+- **No arguments:** change nothing. List the tags that have open or `fixed` reports, most open ones first: tag, open, waiting for the tester, and what `TAG.md` says it is about. Count from the `status` lines: `grep -r --include=report.md "^status: " <folder>`.
 
 ## Find the folder
 
